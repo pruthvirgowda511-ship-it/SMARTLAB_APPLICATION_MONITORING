@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Registration - Smart Lab Monitoring System{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
+                <i class="fa-solid fa-chalkboard-user"></i>
+            </div>
+            <h2>Create Teacher Account</h2>
+            <p>Register as a laboratory supervisor with institutional email verification</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('register_route') }}" class="auth-form" id="registerForm" onsubmit="return validateRegisterForm()">
+            <div class="form-group">
+                <label class="form-label" for="name">
+                    <i class="fa-solid fa-id-card"></i> Full Name & Title *
+                </label>
+                <input 
+                    type="text" 
+                    id="name" 
+                    name="name" 
+                    class="form-control" 
+                    placeholder="e.g. Prof. Rajesh Kumar or Dr. Sarah Jenkins" 
+                    required 
+                    value="{{ name or '' }}"
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="email">
+                    <i class="fa-solid fa-envelope"></i> Institutional Email Address *
+                </label>
+                <input 
+                    type="email" 
+                    id="email" 
+                    name="email" 
+                    class="form-control" 
+                    placeholder="e.g. rajesh.kumar@college.edu" 
+                    required 
+                    autocomplete="email"
+                    value="{{ email or '' }}"
+                >
+                <small style="color: #94a3b8; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
+                    A 6-digit verification code will be sent to this email address.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="department">
+                    <i class="fa-solid fa-building-columns"></i> Department / Faculty
+                </label>
+                <input 
+                    type="text" 
+                    id="department" 
+                    name="department" 
+                    class="form-control" 
+                    placeholder="e.g. Computer Science & Engineering" 
+                    value="{{ department or '' }}"
+                >
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label class="form-label" for="password">
+                        <i class="fa-solid fa-lock"></i> Password *
+                    </label>
+                    <div class="input-password-wrapper">
+                        <input 
+                            type="password" 
+                            id="password" 
+                            name="password" 
+                            class="form-control" 
+                            placeholder="Min. 6 chars" 
+                            required 
+                            autocomplete="new-password"
+                        >
+                        <button type="button" class="btn-toggle-pwd" onclick="togglePasswordVisibility('password', this)">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="confirm_password">
+                        <i class="fa-solid fa-check-double"></i> Confirm *
+                    </label>
+                    <div class="input-password-wrapper">
+                        <input 
+                            type="password" 
+                            id="confirm_password" 
+                            name="confirm_password" 
+                            class="form-control" 
+                            placeholder="Repeat password" 
+                            required 
+                            autocomplete="new-password"
+                        >
+                        <button type="button" class="btn-toggle-pwd" onclick="togglePasswordVisibility('confirm_password', this)">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="passwordErrorMsg" style="display: none; color: #ef4444; font-size: 0.8rem; margin-bottom: 1rem;">
+                <i class="fa-solid fa-triangle-exclamation"></i> Passwords do not match or are too short (min 6 characters).
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-auth-submit" style="background: #10b981;">
+                <i class="fa-solid fa-envelope-circle-check"></i> Continue & Send Verification Code
+            </button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Already have an authorized teacher account?</p>
+            <a href="{{ url_for('login_route') }}" class="auth-link">
+                <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In to Existing Account
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    const icon = btn.querySelector('i');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
+
+function validateRegisterForm() {
+    const p1 = document.getElementById('password').value;
+    const p2 = document.getElementById('confirm_password').value;
+    const errBox = document.getElementById('passwordErrorMsg');
+
+    if (p1.length < 6) {
+        errBox.textContent = 'Password must be at least 6 characters long.';
+        errBox.style.display = 'block';
+        return false;
+    }
+    if (p1 !== p2) {
+        errBox.textContent = 'Passwords do not match.';
+        errBox.style.display = 'block';
+        return false;
+    }
+    errBox.style.display = 'none';
+    return true;
+}
+</script>
+{% endblock %}

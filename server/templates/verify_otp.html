@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Code - Smart Lab Monitoring System{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h2>Verify Email Code</h2>
+            <p>
+                Enter the 6-digit verification code sent to<br>
+                <strong style="color: #38bdf8;">{{ email }}</strong>
+            </p>
+        </div>
+
+        <form method="POST" action="{{ url_for('verify_otp_route') }}" class="auth-form" id="otpForm">
+            <input type="hidden" name="email" value="{{ email }}">
+            <input type="hidden" name="purpose" value="{{ purpose }}">
+
+            <div class="form-group" style="text-align: center;">
+                <label class="form-label" for="otp" style="text-align: center; display: block; margin-bottom: 0.5rem;">
+                    6-Digit Verification Code
+                </label>
+                <input 
+                    type="text" 
+                    id="otp" 
+                    name="otp" 
+                    class="form-control" 
+                    placeholder="123456" 
+                    required 
+                    maxlength="6"
+                    pattern="\d{6}"
+                    autocomplete="one-time-code"
+                    inputmode="numeric"
+                    autofocus
+                    style="font-family: 'Courier New', Courier, monospace; font-size: 1.8rem; letter-spacing: 0.5rem; text-align: center; font-weight: 700; color: #38bdf8; padding: 0.6rem 0.5rem;"
+                >
+            </div>
+
+            <!-- Expiry countdown notice -->
+            <div style="display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); margin-bottom: 1.25rem; font-size: 0.8rem;">
+                <span style="color: #94a3b8;">
+                    <i class="fa-regular fa-clock" style="color: #f59e0b;"></i> Code validity:
+                </span>
+                <span id="expiryTimer" style="font-weight: 700; color: #38bdf8; font-family: monospace;">05:00</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-auth-submit" style="background: #3b82f6;">
+                <i class="fa-solid fa-check-to-slot"></i> Verify Code & Continue
+            </button>
+        </form>
+
+        <!-- Resend section with cooldown -->
+        <div style="margin-top: 1.25rem; text-align: center; border-top: 1px solid var(--border-subtle); padding-top: 1rem;">
+            <p style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.5rem;">Didn't receive the email? Check spam or resend.</p>
+            <form method="POST" action="{{ url_for('resend_otp_route') }}" style="display: inline;">
+                <input type="hidden" name="email" value="{{ email }}">
+                <input type="hidden" name="purpose" value="{{ purpose }}">
+                <button type="submit" id="resendBtn" class="btn btn-outline btn-sm" {% if cooldown_remaining and cooldown_remaining > 0 %}disabled{% endif %}>
+                    <i class="fa-solid fa-rotate-right"></i> 
+                    <span id="resendBtnText">
+                        {% if cooldown_remaining and cooldown_remaining > 0 %}
+                            Resend in {{ cooldown_remaining }}s
+                        {% else %}
+                            Resend Verification Code
+                        {% endif %}
+                    </span>
+                </button>
+            </form>
+        </div>
+
+        <div class="auth-footer" style="margin-top: 1.25rem;">
+            <p>Entered the wrong email address?</p>
+            <a href="{% if purpose == 'registration' %}{{ url_for('register_route') }}{% else %}{{ url_for('forgot_password_route') }}{% endif %}" class="auth-link">
+                <i class="fa-solid fa-arrow-left"></i> Start Over
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Expiry Timer (5 minutes = 300 seconds)
+let expirySeconds = 300;
+const timerEl = document.getElementById('expiryTimer');
+const expiryInterval = setInterval(() => {
+    expirySeconds--;
+    if (expirySeconds <= 0) {
+        clearInterval(expiryInterval);
+        if (timerEl) {
+            timerEl.textContent = 'Expired';
+            timerEl.style.color = '#ef4444';
+        }
+    } else {
+        const mins = Math.floor(expirySeconds / 60);
+        const secs = expirySeconds % 60;
+        if (timerEl) {
+            timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+    }
+}, 1000);
+
+// Resend Cooldown Timer
+let cooldown = parseInt("{{ cooldown_remaining or 0 }}", 10);
+const resendBtn = document.getElementById('resendBtn');
+const resendText = document.getElementById('resendBtnText');
+
+if (cooldown > 0) {
+    const cooldownInterval = setInterval(() => {
+        cooldown--;
+        if (cooldown <= 0) {
+            clearInterval(cooldownInterval);
+            if (resendBtn) resendBtn.disabled = false;
+            if (resendText) resendText.textContent = 'Resend Verification Code';
+        } else {
+            if (resendText) resendText.textContent = `Resend in ${cooldown}s`;
+        }
+    }, 1000);
+}
+</script>
+{% endblock %}
+

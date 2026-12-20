@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Lab Sessions - Smart Lab Monitoring & Control System{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <h1 style="font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 0.6rem;">
+            <i class="fa-solid fa-layer-group" style="color: #38bdf8;"></i> Laboratory Sessions
+        </h1>
+        <p style="color: #94a3b8; font-size: 0.85rem; margin-top: 0.2rem;">
+            Configure approved application whitelists, course details, and activate sessions for your student workstations.
+        </p>
+    </div>
+</div>
+
+<div class="layout-two-column">
+    <!-- Left Column: Create New Session Form -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">
+                <i class="fa-solid fa-plus-circle" style="color: #10b981;"></i> Create & Activate Lab Session
+            </span>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('sessions_view') }}">
+                <div class="form-group">
+                    <label class="form-label" for="name">Session Title / Topic *</label>
+                    <input type="text" id="name" name="name" class="form-control" placeholder="e.g. CS201 - Data Structures Python Lab" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label" for="course_code">Course Code</label>
+                        <input type="text" id="course_code" name="course_code" class="form-control" placeholder="e.g. CS201">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="room">Lab / Room</label>
+                        <input type="text" id="room" name="room" class="form-control" placeholder="e.g. Lab 304">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="teacher_name">Teacher / Instructor Name</label>
+                    <input 
+                        type="text" 
+                        id="teacher_name" 
+                        name="teacher_name" 
+                        class="form-control" 
+                        value="{{ current_user.name if current_user else '' }}" 
+                        placeholder="e.g. Prof. Ananya Rao"
+                    >
+                </div>
+
+                <!-- Presets Bar -->
+                <div class="form-group">
+                    <label class="form-label">Quick Whitelist Presets:</label>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('python')">
+                            <i class="fa-brands fa-python" style="color: #38bdf8;"></i> Python Lab
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('web')">
+                            <i class="fa-brands fa-html5" style="color: #f97316;"></i> Web Dev
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('cpp')">
+                            <i class="fa-solid fa-code" style="color: #a855f7;"></i> C / C++ Lab
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('java')">
+                            <i class="fa-brands fa-java" style="color: #ef4444;"></i> Java Lab
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('db')">
+                            <i class="fa-solid fa-database" style="color: #10b981;"></i> Database Lab
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="applyPreset('strict')">
+                            <i class="fa-solid fa-lock" style="color: #fbbf24;"></i> Strict Exam Mode
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="allowed_apps">
+                        Approved Applications Whitelist (One executable per line) *
+                    </label>
+                    <textarea id="allowed_apps" name="allowed_apps" class="form-control" rows="6" placeholder="code.exe&#10;python.exe&#10;idle.exe&#10;cmd.exe" required></textarea>
+                    <small style="color: #64748b; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
+                        Case-insensitive. Core OS services (explorer, kernel, audio) are automatically protected from false positives.
+                    </small>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; font-size: 0.85rem; color: #cbd5e1;">
+                        <input type="checkbox" name="assign_online_pcs" value="1" checked style="accent-color: #0284c7; width: 16px; height: 16px;">
+                        <span>Automatically assign available registered online workstations to this session</span>
+                    </label>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 0.75rem;">
+                    <i class="fa-solid fa-play"></i> Save & Launch Session Now
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Teacher's Sessions List -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color: #94a3b8;"></i> Your Lab Sessions & Records
+            </span>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div style="max-height: 600px; overflow-y: auto;">
+                {% for sess in sessions %}
+                <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-subtle); background: {% if sess.is_active %}rgba(59, 130, 246, 0.08){% else %}transparent{% endif %};">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.4rem;">
+                        <h4 style="font-size: 0.95rem; font-weight: 600;">
+                            {{ sess.name }}
+                            {% if sess.is_active %}
+                            <span class="badge badge-success"><i class="fa-solid fa-signal"></i> Active</span>
+                            {% else %}
+                            <span class="badge badge-secondary">Concluded</span>
+                            {% endif %}
+                        </h4>
+                        
+                        <div style="display: flex; gap: 0.4rem;">
+                            {% if not sess.is_active %}
+                            <form method="POST" action="{{ url_for('activate_session_route', session_id=sess.id) }}">
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <i class="fa-solid fa-play"></i> Activate
+                                </button>
+                            </form>
+                            {% else %}
+                            <form method="POST" action="{{ url_for('end_session_route', session_id=sess.id) }}">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="fa-solid fa-stop"></i> End
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div style="font-size: 0.8rem; color: #94a3b8; display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                        <span><i class="fa-solid fa-user-tie"></i> {{ sess.teacher_name or 'Instructor' }}</span>
+                        <span><i class="fa-solid fa-book"></i> {{ sess.course_code or 'General' }}</span>
+                        <span><i class="fa-solid fa-door-open"></i> {{ sess.room or 'Lab' }}</span>
+                        <span><i class="fa-solid fa-calendar"></i> {{ sess.created_at }}</span>
+                    </div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">
+                        {% for app in sess.allowed_apps_list %}
+                        <span style="font-size: 0.72rem; background: #0f172a; border: 1px solid #334155; padding: 0.15rem 0.45rem; border-radius: 4px; color: #cbd5e1; font-family: monospace;">{{ app }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <p style="padding: 2.5rem 1rem; text-align: center; color: #64748b;">
+                    <i class="fa-solid fa-folder-open" style="font-size: 2rem; display: block; margin-bottom: 0.5rem;"></i>
+                    You have not created any lab sessions yet. Use the form on the left to set up your first session.
+                </p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const PRESETS = {
+    python: [
+        'code.exe', 'python.exe', 'py.exe', 'idle.exe', 'cmd.exe', 
+        'powershell.exe', 'windowsterminal.exe', 'notepad.exe', 'calculatorapp.exe', 'git.exe'
+    ],
+    web: [
+        'code.exe', 'chrome.exe', 'msedge.exe', 'firefox.exe', 'node.exe', 
+        'npm.cmd', 'windowsterminal.exe', 'cmd.exe', 'powershell.exe', 'git.exe'
+    ],
+    cpp: [
+        'code.exe', 'cb_launcher.exe', 'codeblocks.exe', 'devcpp.exe', 
+        'gcc.exe', 'g++.exe', 'cmd.exe', 'powershell.exe', 'notepad.exe'
+    ],
+    java: [
+        'code.exe', 'eclipse.exe', 'idea64.exe', 'java.exe', 
+        'javac.exe', 'cmd.exe', 'powershell.exe', 'notepad.exe'
+    ],
+    db: [
+        'code.exe', 'mysql.exe', 'mysqld.exe', 'pgadmin4.exe', 
+        'dbeaver.exe', 'workbench.exe', 'cmd.exe', 'notepad.exe'
+    ],
+    strict: [
+        'code.exe', 'notepad.exe', 'calculatorapp.exe'
+    ]
+};
+
+function applyPreset(presetKey) {
+    const list = PRESETS[presetKey];
+    if (list) {
+        document.getElementById('allowed_apps').value = list.join('\n');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const textarea = document.getElementById('allowed_apps');
+    if (!textarea.value.trim()) {
+        applyPreset('python');
+    }
+});
+</script>
+{% endblock %}

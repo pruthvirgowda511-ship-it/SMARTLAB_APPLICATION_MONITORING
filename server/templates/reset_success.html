@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Password Reset Successful - Smart Lab Monitoring System{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card" style="text-align: center;">
+        <div class="auth-header">
+            <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; margin: 0 auto 1.25rem auto;">
+                <i class="fa-solid fa-circle-check" style="font-size: 1.75rem;"></i>
+            </div>
+            <h2>Password Updated!</h2>
+            <p>Your laboratory supervisor account password has been changed successfully.</p>
+        </div>
+
+        <div style="background: #0f172a; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1.75rem;">
+            <p style="font-size: 0.85rem; color: #cbd5e1; margin-bottom: 0.5rem;">
+                <i class="fa-solid fa-shield-halved" style="color: #38bdf8;"></i> Security Notice
+            </p>
+            <p style="font-size: 0.8rem; color: #94a3b8; line-height: 1.5; margin: 0;">
+                All verification codes have been invalidated. You can now use your newly configured password to sign in and supervise your laboratory workstations.
+            </p>
+        </div>
+
+        <a href="{{ url_for('login_route') }}" class="btn btn-primary btn-auth-submit" style="display: flex; align-items: center; justify-content: center; text-decoration: none; background: #3b82f6;">
+            <i class="fa-solid fa-arrow-right-to-bracket" style="margin-right: 0.5rem;"></i> Sign In to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}
+

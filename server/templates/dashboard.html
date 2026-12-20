@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart Lab Monitoring & Control System{% endblock %}
+
+{% block content %}
+<!-- Active Session Banner -->
+{% if active_session %}
+<div class="session-banner" id="activeSessionBanner" data-session-id="{{ active_session.id }}">
+    <div class="session-info-main">
+        <h2>
+            <i class="fa-solid fa-chalkboard-user" style="color: #60a5fa;"></i>
+            {{ active_session.name }}
+        </h2>
+        <div class="session-badges">
+            <span class="badge badge-primary"><i class="fa-solid fa-book"></i> {{ active_session.course_code or 'General Lab' }}</span>
+            <span class="badge badge-secondary"><i class="fa-solid fa-door-open"></i> {{ active_session.room or 'Main Computer Lab' }}</span>
+            <span class="badge badge-secondary"><i class="fa-solid fa-user-tie"></i> {{ active_session.teacher_name or 'Instructor' }}</span>
+            <span class="badge badge-success"><i class="fa-solid fa-signal"></i> Active Session</span>
+        </div>
+        <div class="allowed-apps-container">
+            <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 500;">Approved Whitelist:</span>
+            <div id="allowedAppsList" style="display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;">
+                {% for app in active_session.allowed_apps_list %}
+                <span class="app-pill" data-app="{{ app }}">
+                    <i class="fa-solid fa-check" style="color: #10b981; font-size: 0.7rem;"></i> {{ app }}
+                    {% if current_user and active_session.teacher_id == current_user.id %}
+                    <button type="button" class="btn-remove-app" onclick="removeApplication('{{ app }}')" title="Remove '{{ app }}' from allowed whitelist">&times;</button>
+                    {% endif %}
+                </span>
+                {% endfor %}
+            </div>
+            {% if current_user and active_session.teacher_id == current_user.id %}
+            <button type="button" class="btn btn-outline btn-sm" onclick="openAddAppModal()" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; color: #38bdf8; border-color: #0284c7; margin-left: 0.25rem;">
+                <i class="fa-solid fa-plus"></i> Add Application
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+        {% if current_user and active_session.teacher_id == current_user.id %}
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAddAppModal()">
+            <i class="fa-solid fa-plus"></i> Add Application
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="openMessageModal(null, 'Entire Lab')">
+            <i class="fa-solid fa-bullhorn"></i> Broadcast Alert
+        </button>
+        <form method="POST" action="{{ url_for('end_session_route', session_id=active_session.id) }}" onsubmit="return confirm('Are you sure you want to conclude this laboratory session?');" style="margin: 0;">
+            <button type="submit" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-stop"></i> End Session
+            </button>
+        </form>
+        {% else %}
+        <span class="badge badge-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.75rem;">
+            <i class="fa-solid fa-shield-halved"></i> Supervised by {{ active_session.teacher_name or 'Another Teacher' }} (Read-Only)
+        </span>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="session-banner" style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border-color: #475569;">
+    <div>
+        <h2><i class="fa-solid fa-circle-pause" style="color: #f59e0b;"></i> No Active Lab Session</h2>
+        <p style="color: #94a3b8; font-size: 0.85rem; margin-top: 0.35rem;">
+            Create or activate a session to specify allowed applications and begin real-time monitoring of student workstations.
+        </p>
+    </div>
+    <a href="{{ url_for('sessions_view') }}" class="btn btn-primary">
+        <i class="fa-solid fa-plus"></i> Create / Start Session
+    </a>
+</div>
+{% endif %}
+
+<!-- Key Metrics Row -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon primary">
+            <i class="fa-solid fa-desktop"></i>
+        </div>
+        <div class="stat-content">
+            <h3 id="statTotalCount">{{ total_students }}</h3>
+            <p>Registered PCs</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon success">
+            <i class="fa-solid fa-wifi"></i>
+        </div>
+        <div class="stat-content">
+            <h3 id="statOnlineCount">{{ online_count }}</h3>
+            <p>Online Stations</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon danger">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="stat-content">
+            <h3 id="statViolatingCount">{{ violating_count }}</h3>
+            <p>Active Violations</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon warning">
+            <i class="fa-solid fa-clipboard-list"></i>
+        </div>
+        <div class="stat-content">
+            <h3 id="statTotalViolations">{{ stats.total_violations if stats else 0 }}</h3>
+            <p>Total Session Alerts</p>
+        </div>
+    </div>
+</div>
+
+<!-- Main Two-Column Dashboard Layout -->
+<div class="dashboard-grid">
+    <!-- Left Column: Connected Workstations Table -->
+    <div class="main-column">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">
+                    <i class="fa-solid fa-network-wired" style="color: #38bdf8;"></i> Workstation Live Monitor
+                </span>
+                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                    <input 
+                        type="text" 
+                        id="studentSearchInput" 
+                        class="form-control" 
+                        style="width: 220px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" 
+                        placeholder="Search PC / Room / Host..."
+                    >
+                    {% if active_session and current_user and active_session.teacher_id == current_user.id %}
+                    <button type="button" class="btn btn-outline btn-sm" onclick="assignAllOnline()" style="color: #38bdf8; border-color: #0284c7;" title="Assign all online unassigned PCs to this session">
+                        <i class="fa-solid fa-link"></i> Assign All Online
+                    </button>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('clear_students_route') }}" onsubmit="return confirm('Clear all student computer records? Offline machines will be removed.');" style="display: inline;">
+                        <button type="submit" class="btn btn-outline btn-sm" title="Clear All Student Records">
+                            <i class="fa-solid fa-broom"></i> Reset
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>PC & Lab Room</th>
+                                <th>IP Address</th>
+                                <th>Network State</th>
+                                <th>Active App</th>
+                                <th>Violations</th>
+                                <th>Teacher Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentsTableBody">
+                            {% for s in students %}
+                            <tr class="student-row" data-pc="{{ (s.pc_number or '')|lower }}" data-room="{{ (s.lab_room or '')|lower }}" data-name="{{ (s.student_name or '')|lower }}" data-roll="{{ (s.roll_number or '')|lower }}" data-host="{{ (s.hostname or '')|lower }}" data-id="{{ (s.student_id or '')|lower }}">
+                                <td>
+                                    <div class="student-identity">
+                                        <span class="student-title">
+                                            <i class="fa-solid fa-desktop" style="color: #38bdf8; font-size: 0.85rem; margin-right: 0.35rem;"></i>
+                                            <strong>{{ s.pc_number or s.student_name or s.hostname or 'Workstation' }}</strong>
+                                        </span>
+                                        <span class="student-subtitle">
+                                            <span class="badge badge-secondary" style="font-size: 0.72rem; padding: 0.15rem 0.45rem;">
+                                                <i class="fa-solid fa-door-open" style="font-size: 0.65rem;"></i> {{ s.lab_room or 'Lab Station' }}
+                                            </span>
+                                            &bull; {{ s.hostname or s.student_id }}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span style="font-family: monospace; font-size: 0.8rem; color: #94a3b8;">{{ s.ip_address or '127.0.0.1' }}</span>
+                                </td>
+                                <td>
+                                    {% if s.display_status == 'Violating' %}
+                                        <span class="status-badge violating">
+                                            <i class="fa-solid fa-circle-exclamation"></i> Violating
+                                        </span>
+                                    {% elif s.display_status == 'Registered – Waiting for Session' or (not s.is_assigned and s.is_online) %}
+                                        <span class="status-badge waiting">
+                                            <i class="fa-solid fa-clock"></i> Registered – Waiting for Session
+                                        </span>
+                                    {% elif s.is_online %}
+                                        <span class="status-badge online">
+                                            <i class="fa-solid fa-circle"></i> Online
+                                        </span>
+                                    {% else %}
+                                        <span class="status-badge offline">
+                                            <i class="fa-solid fa-power-off"></i> Offline
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if s.current_app %}
+                                        <code style="color: #60a5fa;">{{ s.current_app }}</code>
+                                    {% else %}
+                                        <span style="color: #64748b;">Idle / Unknown</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if s.violation_count and s.violation_count > 0 %}
+                                        <span class="badge badge-danger"><i class="fa-solid fa-triangle-exclamation"></i> {{ s.violation_count }}</span>
+                                    {% else %}
+                                        <span class="badge badge-success"><i class="fa-solid fa-check"></i> 0</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                                        {% if active_session and current_user and active_session.teacher_id == current_user.id %}
+                                            {% if s.is_assigned %}
+                                            <button class="btn btn-outline btn-sm" style="color: #f59e0b; border-color: #f59e0b; padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="unassignStudent('{{ s.student_id }}')" title="Unassign from Session">
+                                                <i class="fa-solid fa-link-slash"></i> Unassign
+                                            </button>
+                                            {% else %}
+                                            <button class="btn btn-primary btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="assignStudent('{{ s.student_id }}')" title="Assign to Session">
+                                                <i class="fa-solid fa-link"></i> Assign
+                                            </button>
+                                            {% endif %}
+                                        {% endif %}
+                                        <button class="btn btn-outline btn-sm" onclick="openProcessModal('{{ s.student_id }}')" title="Inspect Processes">
+                                            <i class="fa-solid fa-magnifying-glass"></i> Inspect
+                                        </button>
+                                        <button class="btn btn-danger btn-sm" onclick="openMessageModal('{{ s.student_id }}', '{{ s.pc_number or s.student_name or s.student_id }} ({{ s.lab_room or 'Lab' }})')" title="Send Direct Warning">
+                                            <i class="fa-solid fa-bell"></i> Warn
+                                        </button>
+                                        <form method="POST" action="{{ url_for('delete_student_route', student_id=s.student_id) }}" onsubmit="return confirm('Remove this workstation?');" style="display: inline;">
+                                            <button type="submit" class="btn btn-outline btn-sm" style="color: #ef4444;" title="Remove record">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">
+                                    <i class="fa-solid fa-laptop-code" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                                    No student workstations registered yet. Launch the Student Agent on lab computers to connect.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Real-time Violations Stream & Analytics -->
+    <div class="side-column">
+        <!-- Live Violations Card -->
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+                <span class="card-title">
+                    <i class="fa-solid fa-bolt" style="color: #ef4444;"></i> Recent Violations
+                </span>
+                <a href="{{ url_for('violations_view') }}" class="btn btn-outline btn-sm" style="font-size: 0.75rem;">
+                    Full Log &rarr;
+                </a>
+            </div>
+            <div class="card-body" style="padding: 0.75rem;">
+                <div class="violation-stream" id="violationStreamList">
+                    {% for v in recent_violations %}
+                    <div class="violation-item">
+                        <div>
+                            <div class="violation-header">
+                                <span class="violation-app"><i class="fa-solid fa-ban"></i> {{ v.app_name }}</span>
+                                <span class="badge badge-danger">{{ v.action_taken or 'Warned' }}</span>
+                            </div>
+                            <div class="violation-meta">
+                                <strong>{{ v.pc_number or v.student_name or v.student_id }}</strong> ({{ v.lab_room or v.roll_number or 'Lab' }} &bull; {{ v.hostname or 'PC' }})
+                                {% if v.window_title %}&bull; <em>"{{ v.window_title[:30] }}"</em>{% endif %}
+                            </div>
+                        </div>
+                        <span style="font-size: 0.72rem; color: #64748b; font-family: monospace;">{{ v.timestamp.split(' ')[1] if ' ' in v.timestamp else v.timestamp }}</span>
+                    </div>
+                    {% else %}
+                    <div style="text-align: center; color: #64748b; padding: 2rem;">
+                        <i class="fa-solid fa-shield-halved" style="font-size: 2rem; margin-bottom: 0.5rem; display:block;"></i>
+                        No violations detected in active session
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Unauthorized Apps Summary Card -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">
+                    <i class="fa-solid fa-chart-pie" style="color: #fbbf24;"></i> Frequent Unauthorized Apps
+                </span>
+            </div>
+            <div class="card-body">
+                {% if stats.top_apps %}
+                    {% for item in stats.top_apps %}
+                    <div style="margin-bottom: 0.85rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                            <span style="font-family: monospace; color: #e2e8f0; font-weight: 600;">{{ item.app_name }}</span>
+                            <span style="color: #f87171; font-weight: 700;">{{ item.count }} alert{% if item.count > 1 %}s{% endif %}</span>
+                        </div>
+                        <div style="height: 6px; background: #334155; border-radius: 9999px; overflow: hidden;">
+                            {% set pct = (item.count / stats.total_violations * 100) if stats.total_violations > 0 else 0 %}
+                            <div style="height: 100%; width: {{ pct }}%; background: #ef4444; border-radius: 9999px;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <p style="color: #64748b; font-size: 0.85rem; text-align: center; padding: 1rem;">
+                    No app violations recorded yet.
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Process Inspector -->
+<div class="modal-backdrop" id="processModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="card-title">
+                <i class="fa-solid fa-microchip" style="color: #38bdf8;"></i> Workstation Process Inspector
+            </span>
+            <button class="modal-close" onclick="closeProcessModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <h4 id="modalStudentTitle" style="font-size: 1rem; margin-bottom: 0.8rem; color: #f1f5f9;">Student Workstation</h4>
+            <p style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 1rem;">Applications actively reported by the Student Agent on this workstation:</p>
+            <div id="modalProcessList" style="max-height: 250px; overflow-y: auto;">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeProcessModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Send Warning Message -->
+<div class="modal-backdrop" id="messageModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="card-title">
+                <i class="fa-solid fa-paper-plane" style="color: #f59e0b;"></i> Send Teacher Warning
+            </span>
+            <button class="modal-close" onclick="closeMessageModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p id="messageTargetLabel" style="font-size: 0.85rem; font-weight: 600; color: #38bdf8; margin-bottom: 0.75rem;">Target: Student</p>
+            <div class="form-group">
+                <label class="form-label">Warning Message (will appear as high-priority alert on student screen):</label>
+                <textarea id="customWarningText" class="form-control" rows="4" placeholder="Enter warning text here..."></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeMessageModal()">Cancel</button>
+            <button class="btn btn-danger" onclick="sendTeacherWarning()">
+                <i class="fa-solid fa-bell"></i> Send Warning Alert
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Permitted Application (Requirements 1 & 2) -->
+<div class="modal-backdrop" id="addAppModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="card-title">
+                <i class="fa-solid fa-shield-plus" style="color: #38bdf8;"></i> Add Permitted Application
+            </span>
+            <button class="modal-close" onclick="closeAddAppModal()">&times;</button>
+        </div>
+        <form id="addAppForm" onsubmit="submitAddApplication(event)">
+            <div class="modal-body">
+                <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 1.15rem; line-height: 1.5;">
+                    Add a new permitted application to this active session. Connected student workstations will automatically synchronize and allow it without restarting.
+                </p>
+
+                <div class="form-group">
+                    <label class="form-label" for="addAppName">
+                        <i class="fa-solid fa-tag"></i> Application Name *
+                    </label>
+                    <input 
+                        type="text" 
+                        id="addAppName" 
+                        name="app_name" 
+                        class="form-control" 
+                        placeholder="e.g. Notepad++ or Visual Studio" 
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="addAppExecutable">
+                        <i class="fa-solid fa-gear"></i> Executable / Process Name *
+                    </label>
+                    <input 
+                        type="text" 
+                        id="addAppExecutable" 
+                        name="executable_name" 
+                        class="form-control" 
+                        placeholder="e.g. notepad++.exe" 
+                        required
+                    >
+                    <small style="color: #94a3b8; font-size: 0.75rem; margin-top: 0.35rem; display: block;">
+                        Exact process binary name (e.g. <code>code.exe</code>, <code>notepad++.exe</code>).
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="addAppDescription">
+                        <i class="fa-solid fa-align-left"></i> Description (Optional)
+                    </label>
+                    <input 
+                        type="text" 
+                        id="addAppDescription" 
+                        name="description" 
+                        class="form-control" 
+                        placeholder="e.g. Permitted text editor for lab programming exercises"
+                    >
+                </div>
+
+                <div id="addAppErrorMsg" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 0.65rem 0.85rem; border-radius: 6px; font-size: 0.8rem; margin-top: 0.75rem;">
+                    <i class="fa-solid fa-circle-exclamation"></i> <span id="addAppErrorText"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeAddAppModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="btnAddAppSubmit">
+                    <i class="fa-solid fa-plus"></i> Add Application
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.ACTIVE_SESSION_ID = {% if active_session %}{{ active_session.id }}{% else %}null{% endif %};
+    window.IS_SESSION_OWNER = {% if current_user and active_session and active_session.teacher_id == current_user.id %}true{% else %}false{% endif %};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

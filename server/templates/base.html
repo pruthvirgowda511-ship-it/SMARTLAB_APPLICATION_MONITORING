@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Lab Application Monitoring & Control System{% endblock %}</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <i class="fa-solid fa-microchip brand-icon"></i>
+                <div class="brand-text">
+                    <span class="brand-title">SmartLab Monitor</span>
+                    <span class="brand-subtitle">Application Oversight & Control</span>
+                </div>
+            </div>
+
+            {% if current_user %}
+            <nav class="nav-links">
+                <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.path == '/' %}active{% endif %}">
+                    <i class="fa-solid fa-gauge-high"></i> Dashboard
+                </a>
+                <a href="{{ url_for('sessions_view') }}" class="nav-link {% if '/sessions' in request.path %}active{% endif %}">
+                    <i class="fa-solid fa-layer-group"></i> My Lab Sessions
+                </a>
+                <a href="{{ url_for('violations_view') }}" class="nav-link {% if '/violations' in request.path %}active{% endif %}">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Violations Log
+                </a>
+            </nav>
+            {% endif %}
+
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div class="nav-status">
+                    <span class="status-indicator live-dot"></span>
+                    <span class="system-time" id="systemClock">--:--:--</span>
+                </div>
+
+                {% if current_user %}
+                <div class="user-profile-menu">
+                    <div class="user-avatar" title="{{ current_user.name }}">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <div class="user-meta">
+                        <span class="user-name">{{ current_user.name }}</span>
+                        <span class="user-dept">{{ current_user.department or current_user.email }}</span>
+                    </div>
+                    <a href="{{ url_for('logout_route') }}" class="btn-logout" title="Sign Out">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    </a>
+                </div>
+                {% else %}
+                <div style="display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('login_route') }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i> Log In
+                    </a>
+                    <a href="{{ url_for('register_route') }}" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-user-plus"></i> Sign Up
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-content">
+        <!-- Flash Notification Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container">
+                    {% for category, message in messages %}
+                        <div class="flash-alert flash-{{ category }}">
+                            <div class="flash-icon">
+                                {% if category == 'success' %}
+                                    <i class="fa-solid fa-circle-check"></i>
+                                {% elif category == 'danger' or category == 'error' %}
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                {% elif category == 'warning' %}
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                {% else %}
+                                    <i class="fa-solid fa-circle-info"></i>
+                                {% endif %}
+                            </div>
+                            <div class="flash-text">{{ message }}</div>
+                            <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <p>&copy; 2026 Smart Lab Monitoring & Control System &bull; Designed for Computer Laboratory Supervision</p>
+            <div class="footer-links">
+                <span>Teacher Management Console v2.5</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Clock script -->
+    <script>
+        function updateClock() {
+            const now = new Date();
+            const clockEl = document.getElementById('systemClock');
+            if (clockEl) {
+                clockEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

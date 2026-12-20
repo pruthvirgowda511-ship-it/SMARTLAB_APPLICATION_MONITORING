@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Violation Logs - Smart Lab Monitoring & Control System{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <h1 style="font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 0.6rem;">
+            <i class="fa-solid fa-triangle-exclamation" style="color: #ef4444;"></i> Unauthorized Application Violations
+        </h1>
+        <p style="color: #94a3b8; font-size: 0.85rem; margin-top: 0.2rem;">
+            Comprehensive audit log of detected unapproved applications across lab computers.
+        </p>
+    </div>
+    <div style="display: flex; gap: 0.6rem;">
+        <a href="{{ url_for('export_violations_csv') }}" class="btn btn-outline">
+            <i class="fa-solid fa-file-csv"></i> Export to CSV
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">
+            <i class="fa-solid fa-list-check" style="color: #fbbf24;"></i> Recorded Incidents
+        </span>
+        <input type="text" id="violationsSearch" class="form-control" placeholder="Filter by PC number, room, or app..." style="width: 250px; padding: 0.35rem 0.65rem;">
+    </div>
+    <div class="table-wrapper">
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>PC Number / Station</th>
+                    <th>Lab Room</th>
+                    <th>Session</th>
+                    <th>Unauthorized Application</th>
+                    <th>Window Title</th>
+                    <th>Action Taken</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="violationsTableBody">
+                {% for v in violations %}
+                <tr class="v-row" data-search="{{ (v.pc_number or '')|lower }} {{ (v.lab_room or '')|lower }} {{ (v.student_name or '')|lower }} {{ (v.roll_number or '')|lower }} {{ (v.app_name or '')|lower }} {{ (v.hostname or '')|lower }}">
+                    <td style="font-family: monospace; font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">{{ v.timestamp }}</td>
+                    <td>
+                        <div class="student-identity">
+                            <span class="student-title"><i class="fa-solid fa-desktop" style="color: #38bdf8; font-size: 0.85rem; margin-right: 0.35rem;"></i>{{ v.pc_number or v.student_name or v.student_id }}</span>
+                            <span class="student-subtitle">{{ v.hostname or '' }}</span>
+                        </div>
+                    </td>
+                    <td><span class="badge badge-secondary" style="font-size: 0.75rem;"><i class="fa-solid fa-door-open" style="font-size: 0.65rem;"></i> {{ v.lab_room or 'N/A' }}</span></td>
+                    <td><span style="font-size: 0.8rem; color: #94a3b8;">{{ v.session_name or 'Active Session' }}</span></td>
+                    <td>
+                        <span class="badge badge-danger" style="font-family: monospace;">
+                            <i class="fa-solid fa-ban"></i> {{ v.app_name }}
+                        </span>
+                    </td>
+                    <td style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: #94a3b8;" title="{{ v.window_title }}">
+                        {{ v.window_title or '-' }}
+                    </td>
+                    <td>
+                        <span class="badge badge-warning">{{ v.action_taken or 'Warning Issued' }}</span>
+                    </td>
+                    <td>
+                        <span class="badge badge-secondary">{{ v.status or 'Active' }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" style="text-align: center; color: #64748b; padding: 2.5rem;">
+                        <i class="fa-solid fa-shield-halved" style="font-size: 2.5rem; margin-bottom: 0.75rem; display: block; color: #10b981;"></i>
+                        No violations recorded in the system yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('violationsSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.v-row');
+            rows.forEach(r => {
+                const searchStr = r.dataset.search || '';
+                r.style.display = searchStr.includes(query) ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
